@@ -1,0 +1,660 @@
+Har connected user ke paas ek socket hota hai.
+Server ke paas ek global io object hota hai,
+ jisse wo sab sockets ya specific rooms ko
+  message bhej sakta hai.
+
+
+
+1.emit() -->
+
+socket.emit(eventName, data);
+-->Ye sirf us client ko message bhejta hai 
+jisse ye socket belong karta hai.
+
+
+
+
+
+
+
+
+io.emit('serverMessage', 'Server ne bola Hello
+ sabko!');
+--->Ye har client ke browser me chalega jo 
+server se connected hai.
+
+
+
+
+
+2.to()--->
+Mujhe sirf uss particular room ya socket ko
+ message bhejna hai.”
+Ye ek filter jaisa kaam karta hai.
+
+
+io.to(roomName).emit(eventName, data);
+
+
+
+
+
+
+different syntax ---->
+socket.to(room).emit('offer', offer);
+--->Iss client ke alawa, jo bhi same room me
+ hain unko ye message bhej do.”
+
+
+
+
+
+socket.emit()--sirf current client 
+Server → particular client
+
+
+
+
+
+
+
+
+io.emit()--->Sab clients
+Broadcast to all
+
+
+
+
+
+
+io.to('room').emit()---> Sirf ek room ke clients
+Group call/chat system
+
+
+
+
+
+socket.to('room').emit()---> Room ke sab log 
+(lekin sender ko nahi)
+One-to-many messaging
+
+
+
+
+socket.broadcast.emit()---> Sab clients except
+ sender
+Global broadcast except self
+
+
+
+
+.emit() = kisi ek dost ko DM bhejna.
+
+.broadcast.emit() = sabko forward karna except
+ khud.
+
+.to(room).emit() = sirf ek specific group me 
+message bhejna.
+
+io.emit() = sab groups me ek saath message uda
+ dena. 
+
+
+
+
+
+what is ICE candidate --> Jab do users (maan le 
+tu aur mai) video call kar rahe hote hain,
+to browser ko ye decide karna padta hai —
+
+“Kaunsa network route se data bhejna sahi rahega?”
+
+Kyuki real life me sab users ek hi type ke 
+network pe nahi hote:
+
+Koi Wi-Fi pe hota hai
+
+Koi mobile data pe
+
+Koi firewall ke peeche
+
+Koi office ke strict VPN me
+
+Ab in sab ke beech direct connection banana easy
+ nahi hota.
+Isi ke liye WebRTC ek candidate discovery process
+ use karta hai — jise bolte hain ICE (Interactive
+  Connectivity Establishment).
+
+
+
+ICE Candidate hota kya hai?
+
+Soch tu ek call kar raha hai — browser bolega:
+
+“Chalo main sab possible routes dhoondhta hoon
+ jahan se data bhej sakta hoon.”
+
+Har possible route ek ICE candidate hota hai.
+Example routes:
+
+Local IP (192.168.x.x)
+
+Public IP (via router)
+
+Relay server (TURN server ke through)
+
+To jab tu peerConnection banata hai,
+browser automatically ye lines fire karta hai:
+
+peerConnection.onicecandidate = (event) => {
+  if (event.candidate) {
+    socket.emit("ice-candidate", event.candidate);
+  }
+};
+
+
+Matlab:
+
+“Bhai, maine ek naya possible network path dhoondh
+ liya —
+isko doosre peer ko bhej de!”
+
+ Fir kya hota hai?
+
+Caller apne ICE candidates ko Callee ko bhejta
+ hai (via socket server).
+
+Callee bhi apne ICE candidates bhejta hai.
+
+Dono browsers ye compare karte hain ki
+kis route se data flow karna best hai (sabse
+ stable & fast).
+
+Ek baar best route mil gaya — direct peer-to-peer
+ connection ban jaata hai.
+
+
+
+
+ Type    Description                                                            
+  **Host** | Local IP address (direct LAN
+   connection)                                |
+| **STUN** | Public IP via NAT traversal (using
+ STUN server)                         |
+| **TURN** | Relay server (if direct connection
+ fail ho) — slowest but most reliable |
+
+
+ICE candidate = Browser ke network routes ka 
+list
+jisse WebRTC decide karta hai kis path se peer-to
+-peer call establish karni hai.
+
+
+
+
+WHAT ARE STUN AND TURN SERVERS ---> 
+Tu aur tera dost video call kar rahe ho.
+Browser ko direct connection banana hai dono ke
+ beech.
+Par dono ke IP address private hain (192.168.x.x
+ jaise),
+aur dono NAT (router ke peeche) me baithe ho.
+
+Ab problem ye hai:
+
+Private IP se doosre private IP ko direct connect
+ nahi kar sakte.
+
+Isliye browser ko pata lagana padta hai:
+
+“Mera public IP address kya hai?”
+“Main bahar se kaise reachable hoon?”
+
+Yahan aate hain — STUN aur TURN servers 
+
+ STUN Server (Session Traversal Utilities for NAT)
+
+ Kaam: Public IP nikal ke dena.
+
+Browser STUN server se poochta hai:
+
+“Bhai, internet pe mera public address kya dikh 
+raha hai?”
+
+STUN server jawab deta hai:
+
+“Tera public IP ye hai, aur tu is port se connect
+ ho raha hai.”
+
+Bas, ab browser ke paas self awareness aa gayi —
+use pata hai “main duniya me kis address pe hoon”.
+
+Fir ye info doosre peer ko share kar di jaati hai
+ via socket —
+aur dono direct connect karne ki koshish karte
+ hain.
+
+
+
+
+const config = {
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+};
+
+
+
+Ye Google ka free STUN server hai — bas ye 
+bataata hai ki tera public IP kya hai.
+Bas. Ye data relay nahi karta, sirf 
+identification deta hai.
+
+
+TURN Server (Traversal Using Relays around NAT)
+
+ Kaam: Jab direct connection nahi ban paaye, 
+ tab relay ka kaam karta hai.
+
+Soch tu aur tera dost dono strict firewall ke
+ peeche ho.
+Direct connection possible nahi.
+To TURN server middleman ban jaata hai.
+
+Tera Browser → TURN Server → Dost ka Browser
+
+
+TURN server slow hota hai (kyunki har data uske 
+through jaata hai),
+lekin ye last resort hota hai —
+agar direct connection fail ho jaye to bhi 
+call to ho jaaye.
+
+
+
+WHAT IS RELAY ---> 
+WebRTC me goal ye hota hai ki:
+
+Tera browser → seedha → dusre user ke browser
+ se connect ho jaye.
+
+Bina server ke, bina relay ke —
+direct connection, jise bolte hain “peer-to-peer”
+ (P2P).
+
+Tera audio/video data server ke through nahi 
+jaata,
+seedha ek browser se dusre me stream hoti hai.
+
+Par… problem kya hai? 
+
+
+Relay ka matlab hota hai — “aage bhejna.”
+
+STUN SERVER ---> DIRECT P2P CONNECTION 
+(BASICALLY ONE USER'S BROWSER WILL CONNECT
+ TO OTHER USER'S BROWSER)
+
+TURN SERVER --> BASED ON RELAY 
+TAKES DATA FROM A BROWSER AND SENDS DATA TO 
+THE OTHER BROWSER WORKS LIKE A MIDDLEMAN 
+
+
+
+WHAT IS SIGNALING ----> 1. Signaling 
+(Socket.io / WebSocket / PeerJS etc.)
+
+ Ye pehla step hota hai jisse dono browsers
+  ek dusre ko “find” karte hain.
+WebRTC khud signaling handle nahi karta —
+isliye hume ek external system lagana padta 
+hai (jaise Socket.io).
+
+ Signaling me ye 3 cheezein exchange hoti hain:
+
+SDP Offer (call shuru karne wale ka connection
+ info)
+
+SDP Answer (dusre peer ka response info)
+
+ICE Candidates (possible routes)
+
+Ye teen cheezein bina signaling ke peer tak 
+pahunchengi hi nahi.
+
+ 2. SDP (Session Description Protocol)
+
+Ye ek text format hota hai jisme browser likhta
+ hai:
+
+“Main kya support karta hoon — audio/video 
+codec, bitrate, IPs, ports, etc.”
+
+Jaise ek biodata jisme likha hai:
+
+“Main video H.264 format me bhej sakta hoon”
+
+“Main UDP port 54873 pe sun raha hoon”
+
+Offer aur Answer dono me SDP hota hai —
+browser dono ka match check karta hai ki 
+communication possible hai ya nahi.
+
+
+
+
+
+
+
+3. ICE (Interactive Connectivity Establishment)
+
+Ye ek connection discovery mechanism hai.
+STUN aur TURN se jo address milte hain, un sabko
+ combine karke ICE different paths try karta hai.
+
+Jaise:
+
+Local LAN IP
+
+STUN se mila public IP
+
+TURN relay route
+
+ICE har path test karta hai aur jisme data 
+successfully jaata hai, wahi final connection 
+choose kar leta hai.
+
+ IceCandidate = ek possible route.
+
+
+
+
+
+
+
+
+
+4. MediaStream & getUserMedia()----> 
+navigator.mediaDevices.getUserMedia({ video: 
+true, audio: true })
+
+
+Ye ek MediaStream object return karti hai, jisme
+ video aur audio ke “tracks” hote hain.
+
+Har peer ke paas apni stream hoti hai, jise wo
+ peerConnection me add karta hai:
+
+
+localStream.getTracks().forEach(track => 
+peerConnection.addTrack(track, localStream));
+
+
+MediaStreamTrack (ek single audio/video track)
+MediaStream (multiple tracks ka group)
+getDisplayMedia() → screen share karne ke liye
+
+
+
+
+
+5. DTLS & SRTP (Encryption layer)
+
+WebRTC me security built-in hoti hai 
+
+DTLS (Datagram Transport Layer Security) → 
+handshake and key exchange
+
+SRTP (Secure Real-time Transport Protocol) →
+ actual audio/video encryption
+
+Matlab — har call end-to-end encrypted hoti hai,
+even TURN server bhi data decrypt nahi kar sakta.
+
+
+
+
+
+
+
+
+
+
+6. Track & Stream Events
+Har connection me tu handle karta hai:
+
+ontrack → jab remote stream aata hai
+
+onicecandidate → jab naya ICE candidate milta
+ hai
+
+onconnectionstatechange → peer connection ki 
+state (connecting, connected, failed)
+
+Ye events real-time me call state manage karne
+ ke liye important hote hain.
+
+
+
+
+
+7. Data Channels
+
+Sabse underrated feature 
+WebRTC sirf audio-video ke liye nahi, data
+ transfer ke liye bhi use hota hai!
+
+Tu peer-to-peer file sharing app bana sakta 
+hai bina server ke using:
+
+
+const
+ channel = peerConnection.createDataChannel("chat");
+
+
+
+
+
+
+Isse tu:
+
+Chat messages
+
+Files
+
+Game data
+direct ek browser se doosre browser tak bhej 
+sakta hai — super fast.
+
+
+
+
+
+
+
+
+
+8. Connection States
+
+peerConnection.connectionState bataata hai:
+
+new
+
+connecting
+
+connected
+
+disconnected
+
+failed
+
+closed
+
+Debugging me kaam aata hai — tu pata laga 
+sakta hai call drop hui ya still active hai.
+
+
+
+
+
+
+9. Screen Sharing
+
+Ek advanced use-case:
+navigator.mediaDevices.getDisplayMedia()
+isse tu screen ko capture karke peer ko bhej
+ sakta hai.
+
+Matlab Zoom / Meet jaisa feature free me 
+
+
+
+
+
+
+
+
+10. SFU / MCU (Multiparty Calls)
+
+Tu abhi 1-to-1 call kar raha hai.
+Agar tu group call banana chahe —
+WebRTC me SFU (Selective Forwarding Unit) ya
+ MCU (Multipoint Control Unit) use hota hai.
+
+
+
+
+| Type | Meaning                                                     | Example                   |
+| ---- | ----------------------------------------------------------- | ------------------------- |
+| SFU  | Server sabka stream receive karta hai 
+aur forward karta hai | 
+     |
+
+| MCU  | Server sab stream merge karke ek bana
+ ke bhejta hai         | ex. Zoom, older Meet
+  versions |
+
+
+
+
+
+
+
+
+
+
+
+DATA FLOW ----> 
+[ Peer A (Tera Browser) ]                     [ Peer B (Dusra Browser) ]
+            |                                             |
+            |   (1) Socket.io Signaling Server ke through |
+            | <-----------------------------------------> |
+            |           Offer / Answer / ICE exchange     |
+            |                                             |
+            |--------- (2) getUserMedia() ---------------->|
+            |   (Access mic & camera)                     |
+            |                                             |
+            |--------- (3) STUN Server se Poochta -------->|
+            |     "Mera public IP kya hai?"               |
+            |<---------------------------------------------|
+            |     (STUN reply karta hai: Public IP + Port) |
+            |                                             |
+            |--------- (4) ICE Candidate bhejta ---------->|
+            |     (possible network routes)                |
+            |<---------------------------------------------|
+            |                                             |
+            |--------- (5) PeerConnection try karega ------|
+            |     direct connect hone ki                   |
+            |                                             |
+      [ Success: Direct P2P connect]                [ Success]
+            |                                             |
+            |--------- (6) Real-time Stream -------------->|
+            |   (Audio/Video/Data directly peer-to-peer)   |
+            |                                             |
+
+
+
+
+
+
+
+INTERNAL DATA FLOW ----> 
+
+
+Camera/Mic
+   ↓
+getUserMedia()
+   ↓
+RTCPeerConnection.addTrack()
+   ↓
+STUN/TURN helps find route
+   ↓
+ICE chooses best connection
+   ↓
+Encrypted via DTLS/SRTP
+   ↓
+Remote Peer ke video element me stream show
+
+
+
+SUMMARY OF WEBRTC -----> 
+Socket.io → “Dono peers ko milwata hai”
+
+STUN → “Public IP batata hai”
+
+ICE → “Best connection path choose karta hai”
+
+TURN → “Relay ban jaata hai agar direct nahi hua”
+
+RTCPeerConnection → “Actual media ka connection
+ banata hai”
+
+MediaStream → “Camera/mic/screen share ke tracks 
+bhejta hai”
+
+
+
+
+
+
+
+
+
+
+Flow kuch aise chalta hai 
+
+Peer A aur Peer B dono ek signaling server 
+(Socket.io jaise) ke through pehle messages 
+exchange karte hain — ye SDP aur ICE 
+candidate bhejne ka kaam karta hai.
+(Signaling bas “dost ko call milwaane” jaisa
+ middleman hai — connection ka part nahi hota)
+
+Peer A apna SDP offer bhejta hai, jisme:
+
+audio/video codecs info hoti hai,
+
+aur ICE candidates (i.e. possible network routes)
+ list hoti hai.
+
+Peer B ise receive karke apna SDP answer 
+bhejta hai.
+
+Dono milke decide karte hain kis route se
+ connect karna hai.
+
+ICE layer fir in routes ko test karti hai —
+
+Pehla try: host candidates (local IP — same
+ WiFi pe ho to direct connect).
+
+Dusra try: STUN ke through public IP nikal ke
+ direct P2P connect.
+
+Agar dono fail, tab aata hai TURN (relay) — 
+ek third-party server data relay karta hai.
+
+Jab ek working route mil jata hai → direct
+ encrypted P2P connection establishe
+
+
